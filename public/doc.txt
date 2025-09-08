@@ -1,0 +1,16 @@
+Simple Analogy
+
+Redis = Post office (internal delivery system).
+
+Reverb = Mailman (takes letters from post office, delivers to houses).
+
+Echo = Doorbell (lets the house know new mail arrived).
+
+Socket.IO = Different brand of mail system (not used here).
+
+
+
+
+use same color of sidebar in form heading and change highlight font color to attractive color
+
+

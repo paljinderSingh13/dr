@@ -1,0 +1,62 @@
+<?php
+
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Doctor\DoctorScheduleController;
+use App\Http\Controllers\Doctor\AppointmentController;
+use App\Http\Controllers\Doctor\PatientDetailController;
+use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+
+Route::get('/', function () {
+    return Inertia::render('Welcome', [
+        'canLogin' => Route::has('login'),
+        'canRegister' => Route::has('register'),
+        'laravelVersion' => Application::VERSION,
+        'phpVersion' => PHP_VERSION,
+    ]);
+});
+
+Route::get('/dashboard', function () {
+    return Inertia::render('Dashboard');
+})->middleware(['auth', 'verified'])->name('dashboard');
+
+ Route::post('/patient-Detail', [PatientDetailController::class, 'store'])->name('patient.detail.store');
+ Route::get('/patient-detail/{appointment_id}', [PatientDetailController::class, 'show'])
+    ->name('patient.detail.show');
+
+Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update'])->name('patient.detail.update');
+
+Route::middleware('auth')->group(function () {
+
+    
+
+    Route::post('/appointments/{id}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
+
+    Route::get('/doctor/{doctor}/shift/{shift}/appointments', [AppointmentController::class, 'drShiftAppointmnet'])->name('doctor.shift.appointments');
+
+    Route::get('/fetch_appointment', [AppointmentController::class, 'fetch_appointment'])->name('fetch.appointment');
+    Route::get('/appointment', [AppointmentController::class, 'getAppointment'])->name('dr.appointment');
+    Route::post('/appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+    
+    Route::get('/dr-appointment', [AppointmentController::class, 'drViewAppointment'])->name('dr.view.appointment');
+    
+    
+    Route::get('/appointments/{id}/start', [AppointmentController::class, 'start'])->name('appointments.start');
+    Route::post('/appointments/{id}/end', [AppointmentController::class, 'end'])->name('appointments.end');
+
+
+
+    Route::get('/appointment_old', function () {
+            return Inertia::render('AppointmentComponent');
+        })->name('dr.appointments');
+    Route::get('/doctor-schedule', [DoctorScheduleController::class, 'show'])->name('doctor.schedule');
+    Route::post('/doctor-schedule', [DoctorScheduleController::class, 'store'])->name('doctor.schedule.store');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+require __DIR__.'/auth.php';
