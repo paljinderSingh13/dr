@@ -30,7 +30,12 @@ Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update
 
 Route::middleware('auth')->group(function () {
 
-    
+// schedule
+// web.php or routes file
+Route::post('/doctor/schedule/save-day/{day}', [DoctorScheduleController::class, 'saveDay'])->name('doctor.schedule.saveDay');
+
+    Route::post('/doctor/schedule/shift', [DoctorScheduleController::class, 'upsertShift'])->name('doctor.schedule.shift.upsert');
+    Route::delete('/doctor/schedule/shift/{id}', [DoctorScheduleController::class, 'deleteShift'])->name('doctor.schedule.shift.delete');
 
     Route::post('/appointments/{id}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
 

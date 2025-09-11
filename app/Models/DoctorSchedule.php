@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class DoctorSchedule extends Model
 {
     protected $fillable = [
-        'user_id', 'days', 'from_time', 'to_time'
+        'id','user_id', 'days', 'from_time', 'to_time'
     ];
 
      protected $appends = ['from','to'];

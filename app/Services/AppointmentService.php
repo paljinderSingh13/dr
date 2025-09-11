@@ -30,7 +30,7 @@ class AppointmentService
             ->where('to_time', '>', $currentTime)
             ->orderBy('from_time', 'asc')
             ->first();
-        return $shift->id;
+        return ($shift) ? $shift->id: null;
      }
     public function rebasePendingAppointments(int $doctorId, ?int $scheduleId = null, int $slotMinutes = null): bool
     {
@@ -47,7 +47,9 @@ class AppointmentService
                 $query->where('schedule_id', $scheduleId);
             }else{
                 $scheduleId = $this->live_shift($doctorId);
-                 $query->where('schedule_id', $scheduleId);
+                 if ($scheduleId){
+                     $query->where('schedule_id', $scheduleId);
+                }
             }
 
             $pending = $query->orderBy('appointment_time', 'asc')->lockForUpdate()->get();

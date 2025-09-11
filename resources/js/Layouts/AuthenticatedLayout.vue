@@ -1,13 +1,27 @@
 <script setup>
-import { ref } from 'vue';
+import { ref,watch } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import SidebarItem from '@/Components/SidebarItem.vue';
 import DropdownLink from '@/Components/DropdownLink.vue';
 import { Link, usePage  } from '@inertiajs/vue3';
-
+const page = usePage()
+// ✅ Flash props (renamed to flashProps so it doesn’t conflict with props)
+const { props: flashProps } = usePage()
+const flash = flashProps.flash || {}
 
 const sidebarOpen = ref(true); // Sidebar toggle
+const successMessage = ref(null)
+watch(() => page.props.flash.success, (newMessage) => {
+  if (newMessage) {
+    successMessage.value = newMessage
+
+    // Auto-hide after 3s
+    setTimeout(() => {
+      successMessage.value = null
+    }, 3000)
+  }
+})
 </script>
 
 <template>
@@ -81,6 +95,15 @@ const sidebarOpen = ref(true); // Sidebar toggle
           <slot name="header" />
         </div>
       </header>
+
+       <transition enter-active-class="duration-300 ease-out" enter-from-class="opacity-0 -translate-y-2" enter-to-class="opacity-100 translate-y-0"
+              leave-active-class="duration-200 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
+    <div v-if="successMessage"
+         class="mb-4 rounded-xl bg-emerald-500 text-white px-5 py-3 shadow-lg flex items-center justify-between">
+      <span>{{ successMessage }}</span>
+      <button @click="successMessage = null" class="ml-4 text-white/80 hover:text-white">✕</button>
+    </div>
+  </transition>
 
       <main class="flex-1 p-4">
         <slot />
