@@ -1,22 +1,22 @@
 <script setup>
-import { ref, computed, watch, onMounted  } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import PatientDetailsForm from './Partials/PatientDetailsForm.vue'
 import axios from 'axios'
 import echo from '../../echo'
 
+// SweetAlert helpers (assumes resources/js/Plugins/alert.js exists)
+import { successAlert, errorAlert, confirmAlert, warningAlert } from "@/Plugins/alert.js";
+
 const doctorId = 1 /* TODO: pull from auth: page.props.auth.user.id or page.props.doctor_id */
 let chan
-const loadingId = ref(null) 
+const loadingId = ref(null)
 
 const page = usePage()
 // ✅ Flash props (renamed to flashProps so it doesn’t conflict with props)
 const { props: flashProps } = usePage()
 const flash = flashProps.flash || {}
-
-
-
 
 const statusClass = (status) => {
   const s = normalizeStatus(status)
@@ -27,18 +27,17 @@ const statusClass = (status) => {
 }
 
 const showPatientModal = ref(false)
-const selectedAppointmentId = ref(null);
+const selectedAppointmentId = ref(null)
 
 function openPatientModal(id) {
-
-  selectedAppointmentId.value = id;
-  showPatientModal.value = true;
+  selectedAppointmentId.value = id
+  showPatientModal.value = true
 }
+
 // ✅ Correctly bind props to a variable
 const props = defineProps({
   shifts: Array,
-   appointments: Array,
-   
+  appointments: Array,
 })
 
 const appointments = ref([...props.appointments])
@@ -51,13 +50,10 @@ const selectedShift = computed(() => {
   return props.shifts[selectedShiftIndex.value] || null
 })
 
-
 const showModal = ref(false)
 
 const openModal = () => {
   showModal.value = true
-   showModal.value = true
-
   // Set shift_id from selected shift
   newAppointment.value.shift_id = selectedShift.value?.id || null
 
@@ -69,15 +65,6 @@ const closeModal = () => {
   showModal.value = false
 }
 
-// Dummy initial form data (you'll bind real appointmentTime later)
-// const newAppointment = ref({
-//   patient_name: '',
-//   mobile: '',
-//   appointment_time: '',
-//   shift_id: null, // 🔐 Add this
-// })
-
-
 const form = useForm({
   patient_name: '',
   mobile: '',
@@ -85,52 +72,39 @@ const form = useForm({
   schedule_id: props.shifts[0]?.id || '',
 })
 
+// Book appointment using Inertia form but show SweetAlert feedback
 const submit = () => {
   form.post(route('appointments.store'), {
-    onSuccess: () => {
+    onSuccess: (page) => {
+  const idx = props.shifts.findIndex(s => s.id === form.schedule_id)
+  if (idx !== -1) {
+    selectedShiftIndex.value = idx
+    form.appointment_time = props.shifts[idx]?.from_time || ''
+  }
       closeModal()
       form.reset()
+      // show success toast
+      // successAlert('Appointment booked successfully!')
+      // optionally refetch local appointments
+      fetchAppointments().catch(() => {})
+    },
+    onError: (errors) => {
+      const msg = errors?.message || 'Failed to book appointment.'
+      errorAlert(msg)
     },
   })
 }
 
 const onMobileInput = (event) => {
   // Keep only digits, max 10 digits
-  const cleaned = event.target.value.replace(/[^0-9]/g, '').slice(0, 10);
-  form.mobile = cleaned;
-};
-
+  const cleaned = event.target.value.replace(/[^0-9]/g, '').slice(0, 10)
+  form.mobile = cleaned
+}
 
 const filteredAppointments = computed(() => {
-  if (!selectedShift.value) return [];
-  return appointments.value.filter(
-    (a) => a.schedule_id === selectedShift.value.id
-  );
-});
-
-//   const validateForm = () => {
-//   this.errors = {};
-
-//   if (!this.newAppointment.patient_name) {
-//     this.errors.patient_name = 'Patient name is required.';
-//   }
-
-//   if (!this.newAppointment.mobile) {
-//     this.errors.mobile = 'Mobile number is required.';
-//   } else if (
-//     this.newAppointment.mobile.length < 10 ||
-//     this.newAppointment.mobile.length > 12
-//   ) {
-//     this.errors.mobile = 'Mobile number must be between 10 to 12 digits.';
-//   }
-
-//   if (!this.newAppointment.appointment_time) {
-//     this.errors.appointment_time = 'Appointment time is required.';
-//   }
-
-//   return Object.keys(this.errors).length === 0;
-// }
-
+  if (!selectedShift.value) return []
+  return appointments.value.filter((a) => a.schedule_id === selectedShift.value.id)
+})
 
 const successMessage = ref(null)
 watch(() => form.schedule_id, (id) => {
@@ -140,8 +114,9 @@ watch(() => form.schedule_id, (id) => {
 watch(() => page.props.flash.success, (newMessage) => {
   if (newMessage) {
     successMessage.value = newMessage
-
-    // Auto-hide after 3s
+    // show a SweetAlert toast (optional)
+    successAlert(newMessage)
+    // Auto-hide after 3s in local state (still showing the toast above)
     setTimeout(() => {
       successMessage.value = null
     }, 3000)
@@ -149,54 +124,121 @@ watch(() => page.props.flash.success, (newMessage) => {
 })
 
 const refreshReceipt = () => {
-    console.log('fetchAppointments');
-        location.reload(); // reloads the whole page
-    }
-
-const fetchAppointments = async () => {
-  console.log('fetchAppointments');
-  
-  const { data } = await axios.get(`/fetch_appointment`)
-  appointments.value = data
-  
-  
+  // if you want a success toast on refresh, you could add one
+  location.reload() // reloads the whole page
 }
 
+const fetchAppointments = async () => {
+  try {
+    const { data } = await axios.get(`/fetch_appointment`)
+    appointments.value = data
+  } catch (e) {
+    // show error toast but don't break UI
+    errorAlert('Failed to fetch appointments.')
+    console.error(e)
+  }
+}
+
+// --- beep helper (Web Audio API) ---
+function playBeep({ frequency = 880, duration = 150, type = 'sine', volume = 0.15 } = {}) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return; // unsupported
+
+    const ctx = new AudioCtx();
+    // create oscillator + gain
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.value = frequency; // pitch
+    gain.gain.value = volume;
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    // start + stop
+    osc.start();
+    setTimeout(() => {
+      osc.stop();
+      // close context after small delay to release resources
+      setTimeout(() => {
+        if (ctx && typeof ctx.close === 'function') ctx.close();
+      }, 50);
+    }, duration);
+  } catch (e) {
+    // graceful fallback: do nothing if Audio API causes error
+    console.warn('playBeep error', e);
+  }
+}
+
+
 onMounted(() => {
-  console.log('[Echo] subscribing to reverb', `doctor.${doctorId}`)
-  chan = echo.channel(`doctor.${doctorId}`)
-    .subscribed(() => console.log('[Echo] subscribed OK'))
-    .listen('.appointment.created', (payload) => {
-      console.log('New appointment event:', payload)
-      fetchAppointments()  // re-fetch full list
-    })
-    .listen('.appointment.status.updated', (payload) => {
-      console.log('Status update event:', payload)
-      fetchAppointments()  // re-fetch full list after status change
-    })
+  try {
+    //console.log('[Echo] subscribing to reverb', `doctor.${doctorId}`)
+    chan = echo.channel(`doctor.${doctorId}`)
+      .subscribed(() => console.log('[Echo] subscribed OK'))
+      .listen('.appointment.created', (payload) => {
+        console.log('New appointment event:', payload)
+        // show a small toast and refresh list
+       // successAlert(payload.message || 'New appointment created')
+        fetchAppointments().catch(() => {})
+      })
+      .listen('.appointment.status.updated', (payload) => {
+       console.log('Status update event 1:', payload.status)
+        if(payload?.status == "completed"){
+          playBeep({ frequency: 700, duration: 200, volume: 0.18, type: 'square' });
+        }
+       // successAlert(payload.message || 'Appointment status updated')
+        fetchAppointments().catch(() => {})
+      })
+  } catch (e) {
+    console.error('Echo init error', e)
+  }
 })
+
 // helper to normalize status safely
 const normalizeStatus = (s) => {
   if (!s) return '' // handle null/undefined
   return String(s).trim().toLowerCase()
 }
 
+// Cancel appointment with SweetAlert confirm + success/error handling
 const cancelAppointment = async (id) => {
+  const result = await confirmAlert('Are you sure you want to cancel this appointment?', 'Yes, cancel it')
+  if (!result.isConfirmed) return
+
   try {
     loadingId.value = id
-    await axios.post(`/appointments/${id}/cancel`)
+    const res = await axios.post(`/appointments/${id}/cancel`)
+    // update local state if endpoint returned updated appointment
     const appt = appointments.value.find(a => a.id === id)
-    if (appt) appt.status = 'cancelled'
+    if (appt) {
+      appt.status = res.data?.status ?? 'cancelled'
+    } else {
+      // fallback: refetch
+      await fetchAppointments()
+    }
+    successAlert('Appointment cancelled.')
   } catch (e) {
     console.error(e)
+    const msg = e.response?.data?.error ?? 'Failed to cancel appointment.'
+    errorAlert(msg)
   } finally {
     loadingId.value = null
   }
 }
 
-
-
+function onShiftSelect(event) {
+  const shiftId = parseInt(event.target.value, 10)
+  const idx = props.shifts.findIndex(s => s.id === shiftId)
+  if (idx !== -1) {
+    selectedShiftIndex.value = idx
+    form.appointment_time = props.shifts[idx]?.from_time || ''
+  }
+}
 </script>
+
 
 <template>
   <Head title="Appointment" />
@@ -371,7 +413,7 @@ const cancelAppointment = async (id) => {
             <!-- Select Shift -->
             <div v-if="props.shifts.length > 1">
               <label class="block text-sm font-medium text-slate-700">Select Shift</label>
-              <select v-model="form.schedule_id"
+              <select v-model="form.schedule_id" 
                       class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500">
                 <option disabled value="">Select shift</option>
                 <option v-for="(shift, index) in props.shifts" :key="index" :value="shift.id">

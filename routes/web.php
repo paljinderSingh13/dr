@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\DelayController;
 use App\Http\Controllers\Doctor\DoctorScheduleController;
 use App\Http\Controllers\Doctor\AppointmentController;
 use App\Http\Controllers\Doctor\PatientDetailController;
+
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -29,6 +31,17 @@ Route::get('/dashboard', function () {
 Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update'])->name('patient.detail.update');
 
 Route::middleware('auth')->group(function () {
+
+    // Show delay form & list
+Route::get('/doctor/delays', [DelayController::class, 'index'])->name('delays.index');
+
+// Create delays
+Route::post('/doctor/delays/full-day', [DelayController::class, 'storeFullDay']);
+Route::post('/doctor/delays/pre-start', [DelayController::class, 'storePreStart']);
+Route::post('/doctor/delays/mid-session', [DelayController::class, 'storeMidSession']);
+
+// Optional: cancel a scheduled delay
+Route::post('/doctor/delays/{id}/cancel', [DelayController::class, 'cancel']);
 
 // schedule
 // web.php or routes file

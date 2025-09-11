@@ -81,6 +81,7 @@ class AppointmentService
                     'action' => 'auto_rebase',
                     'doctorId' => $doctorId,
                     'scheduleId' => $scheduleId,
+                    'status'=>"update_time",
                     'when' => $now->toIso8601String(),
                 ], $doctorId));
             }

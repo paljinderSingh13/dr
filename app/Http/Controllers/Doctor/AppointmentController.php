@@ -37,6 +37,7 @@ class AppointmentController extends Controller
         event(new AppointmentStatusUpdated([
             'action' => 'end',
             'id' => $appointment->id,
+            'status' => $appointment->status,
             'doctorId' => $appointment->user_id,
         ], $appointment->user_id));
 
@@ -56,7 +57,7 @@ class AppointmentController extends Controller
 
         // 🔑 Adjust future appointments (start from cancelled slot time)
        // $this->adjustFutureAppointments($appointment, Carbon::parse($appointment->appointment_time));
-                      $this->service->rebasePendingAppointments(Auth()->id(), $request->schedule_id);
+        $this->service->rebasePendingAppointments(Auth()->id(), $appointment->schedule_id);
 
         // Single broadcast
         event(new AppointmentStatusUpdated([
@@ -67,6 +68,7 @@ class AppointmentController extends Controller
 
         return response()->json([
             'success' => true,
+            'status' => $appointment->status,
             'message' => 'Appointment cancelled successfully',
         ]);
     }
