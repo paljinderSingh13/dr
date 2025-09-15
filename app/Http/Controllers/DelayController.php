@@ -99,12 +99,12 @@ class DelayController extends Controller
         $doctorId = Auth::id();
 
         $data = $request->validate([
-            'shift_id' => 'nullable|integer',
+            'schedule_id' => 'nullable|integer',
             'delay_minutes' => 'required|integer|min:1|max:1440',
             'reason' => 'nullable|string|max:1000',
         ]);
 
-        $shiftId = $data['shift_id'] ?? null;
+        $shiftId = $data['schedule_id'] ?? null;
         $minutes = (int) $data['delay_minutes'];
 
         // record the delay

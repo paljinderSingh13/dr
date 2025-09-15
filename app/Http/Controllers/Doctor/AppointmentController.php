@@ -224,7 +224,25 @@ class AppointmentController extends Controller
             // If no previous appointment, use shift's from_time
             if (!$lastAppointment) {
                 $schedule = DoctorSchedule::findOrFail($request->schedule_id);
-                $nextAppointmentTime = $schedule->from_time;
+
+                // Check if there is an applied pre_start delay for this schedule today
+                $delay_minutes = \App\Models\DoctorDelay::where('user_id', auth()->id())
+                    ->where('schedule_id', $request->schedule_id)
+                    ->where('type', 'pre_start')
+                    ->where('status', 'applied')
+                    ->whereDate('start_date', \Carbon\Carbon::today())
+                    ->orderByDesc('id') // latest delay
+                    ->value('delay_minutes'); // ✅ only latest, not sum
+
+                $shiftStart = \Carbon\Carbon::parse($schedule->from_time);
+
+                if ($delay_minutes) {
+                    // if delay exists, add delay_minutes
+                    $nextAppointmentTime = $shiftStart->copy()->addMinutes($delay_minutes);
+                } else {
+                    // normal shift start
+                    $nextAppointmentTime = $shiftStart;
+                }
             } else {
                 $nextAppointmentTime = Carbon::parse($lastAppointment->appointment_time)->addMinutes(10);
             }

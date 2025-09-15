@@ -37,7 +37,7 @@ Route::get('/doctor/delays', [DelayController::class, 'index'])->name('delays.in
 
 // Create delays
 Route::post('/doctor/delays/full-day', [DelayController::class, 'storeFullDay']);
-Route::post('/doctor/delays/pre-start', [DelayController::class, 'storePreStart']);
+Route::post('/doctor/delays/pre-start', [DelayController::class, 'storePreStart'])->name('start.delay');
 Route::post('/doctor/delays/mid-session', [DelayController::class, 'storeMidSession']);
 
 // Optional: cancel a scheduled delay

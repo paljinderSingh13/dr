@@ -1,5 +1,5 @@
 <script setup>
-import { ref,watch } from 'vue';
+import { ref, watch } from 'vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import Dropdown from '@/Components/Dropdown.vue';
 import SidebarItem from '@/Components/SidebarItem.vue';
