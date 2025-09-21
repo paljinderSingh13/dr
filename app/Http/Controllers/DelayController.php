@@ -6,32 +6,200 @@ use Illuminate\Http\Request;
 use App\Events\AppointmentStatusUpdated;
 use App\Models\Appointment;
 use App\Models\DoctorDelay;
-use Illuminate\Support\Carbon;
+// use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 class DelayController extends Controller
 {
-    //
-    /**
-     * Show list / form for delays (Inertia or blade)
-     */
+
+
+    // Show list page (Inertia). returns delays for the current doctor.
     public function index()
     {
         $doctorId = Auth::id();
 
-        // load today's delays for the doctor and recent ones
         $delays = DoctorDelay::where('user_id', $doctorId)
             ->orderBy('created_at', 'desc')
             ->limit(50)
             ->get();
 
-        // You probably use Inertia – adjust as needed
+        // pass delays to Inertia page
         return inertia('Delays/Index', [
             'delays' => $delays,
         ]);
     }
+
+    // Handle creation of a new delay (POST /delays)
+   public function store(Request $request)
+{
+    $data = $request->validate([
+        'type' => 'nullable|string|max:50',
+        'start_date' => 'required|date',
+        'end_date'   => 'required|date|after_or_equal:start_date',
+        'effective_at' => 'nullable|date_format:H:i',
+        'delay_minutes' => 'nullable|integer|min:0',
+        'schedule_id' => 'nullable|integer|exists:schedules,id',
+        'reason' => 'required|string|max:1000',
+        'status' => ['nullable', Rule::in(['pending','active','cancelled','resolved'])],
+    ]);
+
+    $data['user_id'] = $request->user()->id;
+    $data['status'] = $data['status'] ?? 'active';
+    $today = Carbon::today()->toDateString();
+
+    // Overlap check: find existing active/pending delays for same doctor that overlap
+    $overlappingDelays = DoctorDelay::where('user_id', $data['user_id'])
+        ->whereIn('status', ['pending', 'active'])
+        ->where('start_date', '<=', $data['end_date']) // existing start <= new end
+        ->where('end_date', '>=', $data['start_date']) // existing end >= new start
+        ->get();
+
+    if ($overlappingDelays->isNotEmpty()) {
+        // Return 409 Conflict with the overlapping records so front-end can prompt user to edit
+        return response()->json([
+            'message' => 'One or more postpone records already exist that overlap this date range.',
+            'conflicts' => $overlappingDelays,
+        ], 409);
+    }
+
+    // No overlap found — create new delay and handle today's appointments
+    $delay = DB::transaction(function () use ($data, $today) {
+        $delay = DoctorDelay::create($data);
+
+        if ($data['start_date'] <= $today && $data['end_date'] >= $today) {
+            $appointments = Appointment::where('user_id', $data['user_id'])
+                ->whereDate('appointment_time', $today)
+                ->get();
+
+            foreach ($appointments as $app) {
+                $app->update([
+                    'status' => 'postponed',
+                    'cancellation_reason' => "Doctor postponed OPD: {$data['reason']}"
+                ]);
+            }
+        }
+
+        return $delay;
+    });
+
+    return response()->json([
+        'message' => 'Postpone created successfully.',
+        'delay'   => $delay
+    ], 201);
+}
+
+
+      
+
+
+    /**
+ * Show edit page (Inertia) for a delay.
+ */
+public function edit($id)
+{
+    $delay = DoctorDelay::findOrFail($id);
+
+    // optional: authorize view/edit
+
+    return inertia('Delays/Edit', [
+        'delay' => $delay,
+    ]);
+}
+
+/**
+ * Update an existing delay (PUT /delays/{id}).
+ */
+public function update(Request $request, $id)
+{
+    $data = $request->validate([
+        'type' => 'nullable|string|max:50',
+        'start_date' => 'required|date',
+        'end_date'   => 'required|date|after_or_equal:start_date',
+        'effective_at' => 'nullable|date_format:H:i',
+        'delay_minutes' => 'nullable|integer|min:0',
+        'schedule_id' => 'nullable|integer|exists:schedules,id',
+        'reason' => 'required|string|max:1000',
+        'status' => ['nullable', Rule::in(['pending','active','cancelled','resolved'])],
+    ]);
+
+    $delay = DoctorDelay::findOrFail($id);
+
+    // ensure the update is for same doctor (or validate permission elsewhere)
+    $data['user_id'] = $delay->user_id; // preserve owner (or use $request->user()->id if appropriate)
+    $today = Carbon::today()->toDateString();
+
+    // Find other overlapping delays for same doctor (exclude current id) and only consider active/pending
+    $overlapping = DoctorDelay::where('user_id', $data['user_id'])
+        ->where('id', '!=', $delay->id)
+        ->whereIn('status', ['pending', 'active'])
+        ->where('start_date', '<=', $data['end_date'])
+        ->where('end_date', '>=', $data['start_date'])
+        ->get();
+
+    if ($overlapping->isNotEmpty()) {
+        return response()->json([
+            'message' => 'Cannot update — one or more other postpone records overlap this date range.',
+            'conflicts' => $overlapping,
+        ], 409);
+    }
+
+    // No conflicts — proceed to update inside a transaction
+    $updated = DB::transaction(function () use ($delay, $data, $today) {
+        $delay->update($data);
+
+        // If the updated range includes today, postpone today's appointments
+        if ($data['start_date'] <= $today && $data['end_date'] >= $today) {
+            $appointments = Appointment::where('user_id', $data['user_id'])
+                ->whereDate('appointment_time', $today)
+                ->get();
+
+            foreach ($appointments as $app) {
+                $app->update([
+                    'status' => 'postponed',
+                    'cancellation_reason' => "Doctor postponed OPD: {$data['reason']}"
+                ]);
+            }
+        } else {
+            // Optional: if the updated delay no longer includes today, you may want to restore appointments.
+            // Implement business rules here if needed.
+        }
+
+        return $delay;
+    });
+
+    return response()->json([
+        'message' => 'Postpone updated successfully.',
+        'delay' => $updated,
+    ], 200);
+}
+
+
+
+/**
+ * Cancel / destroy a delay (DELETE /delays/{id}).
+ * This marks delay as cancelled and reverts same-day postponed appointments caused by this delay.
+ */
+public function destroy($id)
+{
+    $delay = DoctorDelay::findOrFail($id);
+
+    DB::transaction(function () use ($delay) {
+        $delay->update(['status' => 'cancelled']);
+    });
+
+    return response()->json(['message' => 'Delay cancelled']);
+}
+
+
+
+
+
+
+
 
     /**
      * Store full-day (multi-day) delay
@@ -117,7 +285,7 @@ class DelayController extends Controller
             'effective_at' => now(),
             'schedule_id' => $shiftId,
             'reason' => $data['reason'] ?? null,
-            'status' => 'applied',
+            'status' => 'active',
         ]);
 
         // shift today's pending appointments for that shift

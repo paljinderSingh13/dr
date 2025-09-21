@@ -3,15 +3,23 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import PatientDetailsForm from './Partials/PatientDetailsForm.vue'
+import ManageSchedulePopup from "./Partials/ManageSchedulePopup.vue";
 import axios from 'axios'
 import echo from '../../echo'
 
 // SweetAlert helpers
 import { successAlert, errorAlert, confirmAlert, warningAlert } from "@/Plugins/alert.js";
 
+
+const popupRef = ref(null);
+const openSchedulePopup = () => popup.value.open();
+
+// const selectedShiftIndex = ref(0) 
+
+const popup = ref(null);
+
 const page = usePage()
-const { props: flashProps } = usePage()
-const flash = flashProps.flash || {}
+
 
 // Use authenticated user if available (falls back to `1` as before)
 const doctorId = page.props.auth?.user?.id ?? 1
@@ -102,14 +110,7 @@ const filteredAppointments = computed(() => {
   return appointments.value.filter((a) => a.schedule_id === selectedShift.value.id)
 })
 
-const successMessage = ref(null)
-watch(() => page.props.flash.success, (newMessage) => {
-  if (newMessage) {
-    successMessage.value = newMessage
-    successAlert(newMessage)
-    setTimeout(() => { successMessage.value = null }, 3000)
-  }
-})
+
 
 const refreshReceipt = () => location.reload()
 
@@ -379,16 +380,6 @@ const formattedTime = computed(() =>
 <template>
   <Head title="Appointment" />
 
-  <!-- Success Alert -->
-  <transition enter-active-class="duration-300 ease-out" enter-from-class="opacity-0 -translate-y-2" enter-to-class="opacity-100 translate-y-0"
-              leave-active-class="duration-200 ease-in" leave-from-class="opacity-100" leave-to-class="opacity-0">
-    <div v-if="successMessage"
-         class="mb-4 rounded-xl bg-emerald-500 text-white px-5 py-3 shadow-lg flex items-center justify-between">
-      <span>{{ successMessage }}</span>
-      <button @click="successMessage = null" class="ml-4 text-white/80 hover:text-white">✕</button>
-    </div>
-  </transition>
-
   <AuthenticatedLayout>
    <template #header>
       <div class="relative w-full flex items-center">
@@ -436,44 +427,53 @@ const formattedTime = computed(() =>
           Shift {{ index + 1 }}: {{ shift.from }} – {{ shift.to }}
         </button>
         <!-- Refresh Button with Tooltip -->
-<div class="relative group inline-block">
-    <button @click="refreshReceipt()" 
-        class="p-2 rounded-full bg-blue-500 text-white hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 transition">
-        <!-- Heroicon: Arrow Path (Refresh) -->
-        <svg xmlns="http://www.w3.org/2000/svg" 
-             fill="none" 
-             viewBox="0 0 24 24" 
-             stroke-width="1.5" 
-             stroke="currentColor" 
-             class="w-5 h-5">
-            <path stroke-linecap="round" stroke-linejoin="round" 
-                  d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.992 0l3.54 3.54a9.953 9.953 0 0014.082 0 9.953 9.953 0 000-14.082 9.953 9.953 0 00-14.082 0l-3.54 3.54" />
-        </svg>
-    </button>
+        <div class="relative group inline-block">
+            <button @click="refreshReceipt()" 
+                class="p-2 rounded-full bg-blue-500 text-white hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 transition">
+                <!-- Heroicon: Arrow Path (Refresh) -->
+                <svg xmlns="http://www.w3.org/2000/svg" 
+                    fill="none" 
+                    viewBox="0 0 24 24" 
+                    stroke-width="1.5" 
+                    stroke="currentColor" 
+                    class="w-5 h-5">
+                    <path stroke-linecap="round" stroke-linejoin="round" 
+                          d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.992 0l3.54 3.54a9.953 9.953 0 0014.082 0 9.953 9.953 0 000-14.082 9.953 9.953 0 00-14.082 0l-3.54 3.54" />
+                </svg>
+            </button>
 
-    <!-- Tooltip -->
-    <span class="absolute -top-10 left-1/2 -translate-x-1/2 
-                 px-2 py-1 text-xs text-white bg-gray-800 rounded 
-                 opacity-0 group-hover:opacity-100 transition 
-                 whitespace-nowrap">
-        Refresh Receipt
-    </span>
+            <!-- Tooltip -->
+            <span class="absolute -top-10 left-1/2 -translate-x-1/2 
+                        px-2 py-1 text-xs text-white bg-gray-800 rounded 
+                        opacity-0 group-hover:opacity-100 transition 
+                        whitespace-nowrap">
+                Refresh Receipt
+            </span>
 
-</div>
+        </div>
 
-<!-- Start Delay Button -->
-<button
-  @click="openPreStartModal()"
-  class="ml-2 inline-flex items-center gap-2 rounded-xl bg-yellow-400 px-4 py-2 font-semibold text-slate-900 shadow-sm hover:brightness-95 transition"
-  title="Start Delay (pre-start)"
->
-  <!-- Clock icon -->
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3M21 12A9 9 0 1 1 3 12a9 9 0 0 1 18 0z"/>
-  </svg>
-  Start delay
-</button>
+        <!-- Start Delay Button -->
+        <button
+          @click="openPreStartModal()"
+          class="ml-2 inline-flex items-center gap-2 rounded-xl bg-yellow-400 px-4 py-2 font-semibold text-slate-900 shadow-sm hover:brightness-95 transition"
+          title="Start Delay (pre-start)"
+        >
+          <!-- Clock icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3M21 12A9 9 0 1 1 3 12a9 9 0 0 1 18 0z"/>
+          </svg>
+          Start delay
+        </button>
 
+        <button  @click="openSchedulePopup" class="rounded-lg bg-indigo-500 px-4 py-2 text-white font-semibold">Manage Schedule</button>
+         <ManageSchedulePopup
+    ref="popup"
+    :shifts="shifts"
+    :appointments="appointments"
+    :doctor-id="doctorId"
+    :fetch-appointments="fetchAppointments"
+    v-model:selectedShiftIndex="selectedShiftIndex"
+  />
 
         <!-- Add Appointment -->
         <button
@@ -487,15 +487,109 @@ const formattedTime = computed(() =>
           </svg>
           New Appointment
         </button>
+    </div>
+
+    
+
+
+    
+
+
+
+
+
+
+    
+
+
+<template>
+  <!-- Tabs wrapper with baseline -->
+  <div class="relative w-full">
+    <!-- baseline / bottom border -->
+    <div class="border-b border-slate-200"></div>
+
+    <!-- pills row (use absolute to overlap baseline visually) -->
+    <div class="absolute left-4 right-4 -top-3">
+      <div class="flex items-end gap-6">
+        <button
+          v-for="(shift, index) in props.shifts"
+          :key="shift.id ?? index"
+          @click="selectedShiftIndex = index"
+          :aria-selected="selectedShiftIndex === index"
+          class="relative flex items-center justify-center whitespace-nowrap px-6 py-2 rounded-t-xl border border-slate-100 bg-white shadow-sm hover:shadow-md transition"
+          :class="selectedShiftIndex === index ? 'z-20' : 'z-10'"
+        >
+          <!-- Tab label -->
+          <span :class="selectedShiftIndex === index ? 'text-transparent bg-clip-text bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500 font-semibold' : 'text-slate-700 font-medium'">
+            Shift {{ index + 1 }}: {{ shift.from }} – {{ shift.to }}
+          </span>
+
+          <!-- active underline inside pill -->
+          <span
+            v-if="selectedShiftIndex === index"
+            class="absolute bottom-0 left-3 right-3 h-0.5 rounded-t bg-gradient-to-r from-sky-500 via-indigo-500 to-fuchsia-500"
+          ></span>
+        </button>
+
+        <!-- optional extra controls appear as flat text to the right -->
+        <div class="ml-4 flex items-center gap-4">
+          <button @click="refreshReceipt()" class="text-slate-600 hover:text-slate-800 text-sm font-medium">Refresh</button>
+          <button @click="openPreStartModal()" class="text-slate-600 hover:text-slate-800 text-sm font-medium">Start delay</button>
+          <button @click="openModal" class="text-slate-600 hover:text-slate-800 text-sm font-medium">New Appointment</button>
+        </div>
       </div>
+    </div>
+  </div>
+</template>
 
       <!-- APPOINTMENTS TABLE -->
       <div v-if="selectedShift" class="rounded-2xl bg-white/90 backdrop-blur shadow-xl ring-1 ring-slate-200 p-6">
-        <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
-          <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
-          Appointments for Shift {{ selectedShiftIndex + 1 }}
-        </h3>
+        <div class="flex">
+          <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-indigo-500"></span>
+            Appointments for Shift {{ selectedShiftIndex + 1 }}
+          </h3>
 
+     <!-- Delay banner (separate row, modern style) -->
+        <transition name="fade">
+          <div v-if="selectedShift.delay_msg"
+              class="mb-4 px-4 py-3 rounded-lg bg-gradient-to-r from-yellow-50 border border-yellow-200 shadow-sm
+                      flex  gap-4 text-sm text-yellow-800 items-center ml-4 to-yellow-200">
+            <!-- Decorative left icon -->
+            <div class="flex-shrink-0 mt-0.5">
+              <div class="h-9 w-9 flex items-center justify-center rounded-full bg-yellow-200/60 ring-1 ring-yellow-300">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                        d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Message content -->
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-3">
+                <div class="leading-tight">
+                  <div class="font-medium text-slate-800">{{ selectedShift.delay_msg }}  <span v-if="selectedShift.delay_minutes" class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700 text-xs font-semibold">
+                        +{{ selectedShift.delay_minutes }} mins
+                      </span></div>
+                  <!-- optional short details line -->
+                  <!-- <div class="text-xs text-slate-500 mt-1">
+                    <span v-if="selectedShift.delay_minutes" class="inline-flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700 text-xs font-semibold">
+                        +{{ selectedShift.delay_minutes }} mins
+                      </span>
+                    </span>
+                    <span v-if="selectedShift.new_start_time" class="ml-2">New start: <strong class="text-slate-800">{{ selectedShift.new_start_time }}</strong></span>
+                  </div> -->
+                </div>
+
+               
+              </div>
+            </div>
+          </div>
+        </transition>
+    </div>
+        
         <div v-if="filteredAppointments.length">
           <table class="min-w-full divide-y divide-slate-200 text-sm sm:text-base">
             <thead class="bg-gradient-to-r from-sky-100 via-indigo-100 to-fuchsia-100 text-slate-700">
@@ -568,45 +662,42 @@ const formattedTime = computed(() =>
       <h3 class="text-xl font-bold text-slate-800 mb-3">Start Delay — Pre-start (Shift {{ selectedShiftIndex + 1 }})</h3>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-        <div>
-          <label class="block text-sm font-medium text-slate-700">Shift</label>
-          <div class="mt-1 text-sm text-slate-800">
-            {{ selectedShift ? (`Shift ${selectedShiftIndex + 1}: ` + (selectedShift.from || selectedShift.from_time || '—') + ' – ' + (selectedShift.to || selectedShift.to_time || '—')) : 'No shift selected' }}
-          </div>
-        </div>
+  <!-- Shift -->
+  <div>
+    <label class="block text-sm font-medium text-slate-700">Shift</label>
+    <div class="mt-1 text-sm text-slate-800">
+      {{ selectedShift ? (`Shift ${selectedShiftIndex + 1}: ` + 
+        (selectedShift.from || selectedShift.from_time || '—') + ' – ' + 
+        (selectedShift.to || selectedShift.to_time || '—')) : 'No shift selected' }}
+    </div>
+  </div>
 
-        <div>
-          <label class="block text-sm font-medium text-slate-700">Delay (minutes)</label>
-          <input type="number" v-model.number="delayForm.delay_minutes" min="1" step="1"
-                 class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500"/>
-        </div>
+  <!-- Delay -->
+  <div>
+    <label class="block text-sm font-medium text-slate-700">Delay (minutes)</label>
+    <input type="number" v-model.number="delayForm.delay_minutes" min="1" step="1"
+           class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500"/>
+  </div>
+</div>
 
-        <!-- optional effective_at override -->
-        <div>
-          <label class="block text-sm font-medium text-slate-700">Effective at (optional)</label>
-          <input type="datetime-local" v-model="delayForm.effective_at"
-                 class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500"/>
-          <p class="text-xs text-slate-400 mt-1">Leave empty to use shift start time.</p>
-        </div>
+<!-- Reason OUTSIDE grid = full width -->
+<div class="mb-4">
+  <label class="block text-sm font-medium text-slate-700">Reason</label>
+  <select v-model="delayForm.reason"
+          class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500">
+    <option disabled value="">Select reason</option>
+    <option v-for="r in predefinedReasons" :key="r" :value="r">{{ r }}</option>
+  </select>
 
-        <div>
-          <label class="block text-sm font-medium text-slate-700">Reason</label>
-          <select v-model="delayForm.reason"
-                  class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500">
-            <option disabled value="">Select reason</option>
-            <option v-for="r in predefinedReasons" :key="r" :value="r">{{ r }}</option>
-          </select>
+  <div v-if="delayForm.reason === 'Other'" class="mt-2">
+    <input type="text" v-model="delayForm.custom_reason"
+           placeholder="Please enter the reason"
+           class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500"/>
+  </div>
+</div>
 
-          <!-- If doctor selects "Other" -->
-          <div v-if="delayForm.reason === 'Other'" class="mt-2">
-            <input type="text" v-model="delayForm.custom_reason"
-                  placeholder="Please enter the reason"
-                  class="w-full rounded-lg border-slate-300 focus:ring-sky-500 focus:border-sky-500"/>
-          </div>
-        </div>
 
-       
-      </div>
+      
 
       <!-- Preview -->
       <div class="mb-4">

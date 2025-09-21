@@ -32,7 +32,37 @@ Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update
 
 Route::middleware('auth')->group(function () {
 
-    // Show delay form & list
+     // Page (Inertia)
+    Route::get('/delays', [DelayController::class, 'index'])->name('delays.index');
+
+    // Create (form posts here via axios)
+    Route::post('/delays', [DelayController::class, 'store'])->name('delays.store');
+
+    // list page already: GET /delays -> DelayController@index
+    Route::get('/delays/{id}/edit', [DelayController::class, 'edit'])->name('delays.edit');
+
+    // update and delete endpoints (used by axios from the frontend)
+    Route::put('/delays/{id}', [DelayController::class, 'update'])->name('delays.update');
+    Route::delete('/delays/{id}', [DelayController::class, 'destroy'])->name('delays.destroy');
+
+
+// Render Inertia Edit page and pass delayId so the page fetches via API
+Route::get('/delays/{id}/edit', function ($id) {
+return inertia('Delays/Edit', ['delayId' => $id]);
+})->name('delays.edit');
+
+Route::get('doctor-delays/preview', [DelayController::class, 'preview']);
+Route::post('doctor-delays', [DelayController::class, 'store']);
+Route::get('doctor-delays/{id}', [DelayController::class, 'show']);
+Route::put('doctor-delays/{id}', [DelayController::class, 'update']);
+Route::delete('doctor-delays/{id}', [DelayController::class, 'destroy']);
+
+
+// Availability check used by patient booking UI
+Route::get('doctor-delays/check', [DelayController::class, 'checkAvailability']);
+
+
+
 Route::get('/doctor/delays', [DelayController::class, 'index'])->name('delays.index');
 
 // Create delays

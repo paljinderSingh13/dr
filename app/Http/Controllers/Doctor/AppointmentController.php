@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use App\Models\DoctorSchedule;
 use App\Models\Appointment;
+use App\Models\DoctorDelay;
 use Carbon\Carbon;
 use Auth;
 use App\Events\AppointmentCreated;
@@ -169,33 +170,87 @@ class AppointmentController extends Controller
         ]);
     }
 
-  public function getAppointment()
+    protected function getTodayPostponesForDoctor(int $userId)
     {
-        
-        $userId = Auth::id();
-        $this->service->rebasePendingAppointments($userId);
-        $today = now()->format('l'); // e.g., 'Monday'
-         $todayDate = now()->toDateString();
+        $todayDate = Carbon::today()->toDateString();
 
-        // Get today's shifts for the doctor
-        $shifts = DoctorSchedule::where('user_id', $userId)
-                    ->where('days', $today)
-                    ->get();
+        // statuses that should be treated as blocking (adjust if your app differs)
+        $activeStatuses = ['pending', 'active', 'applied'];
 
-        
+        $postpones = DoctorDelay::where('user_id', $userId)
+            ->whereIn('status', $activeStatuses)
+            ->whereDate('start_date', '<=', $todayDate)
+            ->whereDate('end_date', '>=', $todayDate)
+            ->orderByDesc('id')
+            ->get();
 
-        // Get today's appointments for those shifts
-       $appointments = Appointment::with('shift')
+        return $postpones;
+    }
+
+public function getAppointment()
+{
+    $userId = Auth::id();
+    $today = now()->format('l');
+    $todayDate = now()->toDateString();
+
+    // --- Use the helper to check for postpones covering today ---
+    $postponesToday = $this->getTodayPostponesForDoctor($userId);
+
+    if ($postponesToday->isNotEmpty()) {
+        // Render the postpone page in-place (no extra route needed)
+        return Inertia::render('Appointment/PostponeToday', [
+            'postpones' => $postponesToday,
+            'today'     => $todayDate,
+        ]);
+    }
+
+
+    $this->service->rebasePendingAppointments($userId);
+
+    // today's shifts
+    $shifts = DoctorSchedule::where('user_id', $userId)
+                ->where('days', $today)
+                ->orderBy('from_time','asc')
+                ->get()
+                ->map(function ($shift) use ($userId, $todayDate) {
+                    // find applied pre_start delay for this shift today
+                    $delay = \App\Models\DoctorDelay::where('user_id', $userId)
+                        ->where('schedule_id', $shift->id)
+                        ->where('type', 'pre_start')
+                        ->where('status', 'active')
+                        ->whereDate('start_date', $todayDate)
+                        ->orderByDesc('id')
+                        ->first();
+
+                    // append delay info to shift
+                    $shift->delay_minutes = $delay?->delay_minutes ?? 0;
+
+                    if ($delay) {
+                        $shiftStart = \Carbon\Carbon::parse($shift->from_time);
+                        $shift->new_start_time = $shiftStart->copy()->addMinutes($delay->delay_minutes)->format('g:i A');
+                        $shift->delay_msg = " $delay->reason Shift delayed by {$delay->delay_minutes} mins. New start: {$shift->new_start_time} ";
+                    } else {
+                        $shift->new_start_time = \Carbon\Carbon::parse($shift->from_time)->format('g:i A');
+                        $shift->delay_msg = null;
+                    }
+
+                    return $shift;
+                });
+
+                //dd($shifts);
+
+    // today's appointments
+    $appointments = Appointment::with('shift')
         ->whereDate('created_at', $todayDate)
         ->where('user_id', $userId)
         ->get();
 
+    return Inertia::render('Appointment/Appointment', [
+        'shifts' => $shifts,
+        'appointments' => $appointments,
+    ]);
+}
 
-        return Inertia::render('Appointment/Appointment', [
-            'shifts' => $shifts,
-            'appointments' => $appointments,
-        ]);
-    }
 
    public function fetch_appointment(){
         $userId = Auth::id();
@@ -229,7 +284,7 @@ class AppointmentController extends Controller
                 $delay_minutes = \App\Models\DoctorDelay::where('user_id', auth()->id())
                     ->where('schedule_id', $request->schedule_id)
                     ->where('type', 'pre_start')
-                    ->where('status', 'applied')
+                    ->where('status', 'active')
                     ->whereDate('start_date', \Carbon\Carbon::today())
                     ->orderByDesc('id') // latest delay
                     ->value('delay_minutes'); // ✅ only latest, not sum

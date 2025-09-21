@@ -1,7 +1,14 @@
 <script setup>
 import { ref, defineProps } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { LayoutDashboard, Calendar, Activity, User, LogOut, UserCircle } from 'lucide-vue-next';
+import { LayoutDashboard,
+  Calendar,
+  Activity,
+  User,
+  LogOut,
+  UserCircle,
+  CalendarCheck,
+  CalendarX} from 'lucide-vue-next';
 
 const props = defineProps({
   collapsed: Boolean
@@ -28,11 +35,11 @@ const navItems = [
   { name: 'Doctor Profile', icon: UserCircle, routeName: 'profile.edit', href: route('profile.edit') },
   { name: 'Doctor Schedule', icon: Calendar, routeName: 'doctor.schedule', href: route('doctor.schedule') },
   { name: 'Appointments', icon: Activity, routeName: 'dr.appointment', href: route('dr.appointment') },
-  { name: 'Dr view Appointments 1', icon: Activity, routeName: 'dr.view.appointment', href: route('dr.view.appointment') },
+  { name: 'Dr View Appointments', icon: CalendarCheck, routeName: 'dr.view.appointment', href: route('dr.view.appointment') },
+  { name: 'Postpone Schedule', icon: CalendarX, routeName: 'delays.index', href: route('delays.index') },
   { name: 'Patients', icon: User, routeName: null, href: '#' },
-  { name: 'logout', icon: LogOut, routeName: null, href: route('logout')}
- 
-];
+  { name: 'logout', icon: LogOut, routeName: null, href: route('logout') }
+]
 
 </script>
 

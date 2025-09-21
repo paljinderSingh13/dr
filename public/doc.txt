@@ -13,4 +13,9 @@ Socket.IO = Different brand of mail system (not used here).
 
 use same color of sidebar in form heading and change highlight font color to attractive color
 
+docker : docker run -d --name redis-local -p 6379:6379 redis:7-alpine
 
+# quick checks
+docker ps
+docker logs redis-local --tail 50
+php artisan reverb:start
