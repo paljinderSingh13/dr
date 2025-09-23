@@ -5,6 +5,7 @@ use App\Http\Controllers\DelayController;
 use App\Http\Controllers\Doctor\DoctorScheduleController;
 use App\Http\Controllers\Doctor\AppointmentController;
 use App\Http\Controllers\Doctor\PatientDetailController;
+use App\Http\Controllers\SkipShiftController;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,13 @@ Route::get('/dashboard', function () {
 Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update'])->name('patient.detail.update');
 
 Route::middleware('auth')->group(function () {
+        Route::get('/skip-shifts', [SkipShiftController::class, 'index'])->name('skip-shifts.index');
+        Route::post('/skip-shifts', [SkipShiftController::class, 'store'])->name('skip_shifts.store');
+        //Route::get('/skip-shifts/{skipShift}', [SkipShiftController::class, 'show'])->name('skip_shifts.show');
+      // Route::put('/skip-shifts', [SkipShiftController::class, 'update']);
+
+    // NEW: delete group (unselect all)
+    Route::delete('/skip-shifts/{skipShift}', [SkipShiftController::class, 'destroy']);
 
      // Page (Inertia)
     Route::get('/delays', [DelayController::class, 'index'])->name('delays.index');

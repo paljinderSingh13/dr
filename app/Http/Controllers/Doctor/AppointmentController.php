@@ -207,8 +207,8 @@ public function getAppointment()
 
     $this->service->rebasePendingAppointments($userId);
 
-    // today's shifts
-    $shifts = DoctorSchedule::where('user_id', $userId)
+    // today's shifts 'id', `user_id`, `days`, `from_time`, `to_time`
+    $shifts = DoctorSchedule::select('id', 'user_id', 'days', 'from_time', 'to_time')->where('user_id', $userId)
                 ->where('days', $today)
                 ->orderBy('from_time','asc')
                 ->get()

@@ -82,44 +82,46 @@ watch(selectedShiftIndex, (v) => emit('update:modelValue', v))
         </div>
 
         <!-- content area -->
-        <div class="mt-1">
+        <div class="mt-1 ">
           <!-- START DELAY -->
-          <StartDelayForm
-            v-if="activeTab === 'start'"
-            v-model:selectedShiftIndex="selectedShiftIndex"
-            :shifts="shifts"
-            :appointments="appointments"
-            :doctor-id="doctorId"
-            :fetch-appointments="fetchAppointments"
-            @close="close"
-          />
+          <div class="h-[420px]"> 
+            <StartDelayForm
+              v-if="activeTab === 'start'"
+              v-model:selectedShiftIndex="selectedShiftIndex"
+              :shifts="shifts"
+              :appointments="appointments"
+              :doctor-id="doctorId"
+              :fetch-appointments="fetchAppointments"
+              @close="close"
+            />
 
-          <!-- BETWEEN DELAY (UI only) -->
-          <BetweenDelayForm
-            v-if="activeTab === 'between'"
-            v-model:selectedShiftIndex="selectedShiftIndex"
-            :shifts="shifts"
-            @close="close"
-            @save="() => {}"
-          />
+            <!-- BETWEEN DELAY (UI only) -->
+            <BetweenDelayForm
+              v-if="activeTab === 'between'"
+              v-model:selectedShiftIndex="selectedShiftIndex"
+              :shifts="shifts"
+              @close="close"
+              @save="() => {}"
+            />
 
-          <!-- SKIP SHIFTS (UI only) -->
-          <SkipShiftsForm
-            v-if="activeTab === 'skip'"
-            v-model:selectedShiftIndex="selectedShiftIndex"
-            :shifts="shifts"
-            @close="close"
-            @save="() => {}"
-          />
+            <!-- SKIP SHIFTS (UI only) -->
+            <SkipShiftsForm
+              v-if="activeTab === 'skip'"
+              v-model:selectedShiftIndex="selectedShiftIndex"
+              :shifts="shifts"
+              @close="close"
+              @save="() => {}"
+            />
 
-          <!-- NEW SCHEDULE (UI only) -->
-          <NewScheduleForm
-            v-if="activeTab === 'new'"
-            v-model:selectedShiftIndex="selectedShiftIndex"
-            :shifts="shifts"
-            @close="close"
-            @save="() => {}"
-          />
+            <!-- NEW SCHEDULE (UI only) -->
+            <NewScheduleForm
+              v-if="activeTab === 'new'"
+              v-model:selectedShiftIndex="selectedShiftIndex"
+              :shifts="shifts"
+              @close="close"
+              @save="() => {}"
+            />
+        </div>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, onUnmounted } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import { Head, useForm, usePage } from '@inertiajs/vue3'
 import PatientDetailsForm from './Partials/PatientDetailsForm.vue'
@@ -55,6 +55,41 @@ function openPatientModal(id) {
 const props = defineProps({
   shifts: Array,
   appointments: Array,
+})
+
+// a reactive "now" so the computed list updates as time passes
+const now = ref(new Date())
+
+// update clock every 30 seconds (adjust interval as you like)
+let ticker = null
+onMounted(() => {
+  ticker = setInterval(() => { now.value = new Date() }, 30 * 1000)
+})
+onUnmounted(() => {
+  if (ticker) clearInterval(ticker)
+})
+
+// helper: convert "HH:MM:SS" or "HH:MM" string to a Date object for today (local time)
+function timeStringToTodayDate(timeStr) {
+  if (!timeStr) return null
+  const parts = timeStr.split(':').map(p => parseInt(p, 10))
+  const d = new Date()
+  d.setHours(parts[0] || 0, parts[1] || 0, parts[2] || 0, 0)
+  return d
+}
+
+// computed: keep only shifts whose to_time is in the future (not passed yet)
+const activeShifts = computed(() => {
+  const nowDate = now.value
+  return (props.shifts || []).filter(s => {
+    // try several field names for robustness: to_time, to, toTime etc.
+    const toTimeStr = s.to_time ?? s.to ?? s.toTime ?? null
+    if (!toTimeStr) return true // if no to_time provided, keep by default
+
+    const toDate = timeStringToTodayDate(toTimeStr)
+    // remove shift if now is strictly after to_time
+    return nowDate <= toDate
+  })
 })
 
 const appointments = ref([...props.appointments])
@@ -350,7 +385,7 @@ async function applyPreStartDelay() {
   }
 }
 
-const now = ref(new Date())
+//const now = ref(new Date())
 
 let timer = null
 
@@ -449,7 +484,7 @@ const formattedTime = computed(() =>
                         whitespace-nowrap">
                 Refresh Receipt
             </span>
-
+{{ shifts }} ------{{ activeShifts }}
         </div>
 
         <!-- Start Delay Button -->
@@ -467,12 +502,12 @@ const formattedTime = computed(() =>
 
         <button  @click="openSchedulePopup" class="rounded-lg bg-indigo-500 px-4 py-2 text-white font-semibold">Manage Schedule</button>
          <ManageSchedulePopup
-    ref="popup"
-    :shifts="shifts"
-    :appointments="appointments"
-    :doctor-id="doctorId"
-    :fetch-appointments="fetchAppointments"
-    v-model:selectedShiftIndex="selectedShiftIndex"
+              ref="popup"
+              :shifts="activeShifts"
+              :appointments="appointments"
+              :doctor-id="doctorId"
+              :fetch-appointments="fetchAppointments"
+              v-model:selectedShiftIndex="selectedShiftIndex"
   />
 
         <!-- Add Appointment -->
