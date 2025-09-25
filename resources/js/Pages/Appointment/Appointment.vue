@@ -484,7 +484,7 @@ const formattedTime = computed(() =>
                         whitespace-nowrap">
                 Refresh Receipt
             </span>
-{{ shifts }} ------{{ activeShifts }}
+
         </div>
 
         <!-- Start Delay Button -->

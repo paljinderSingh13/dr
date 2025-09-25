@@ -171,79 +171,180 @@ public function index(Request $request)
      *   user_id: int (optional; defaults to auth user)
      * }
      */
-   public function store(Request $request)
-        {
+
+
+    public function store(Request $request)
+{
+    // read raw input early (you were using $data before it existed)
+    $input = $request->all();
+
+    // If body is empty => treat as "remove all skips for today" (preserve previous behavior)
+    $userId   = $input['user_id'] ?? auth()->id();
+    $todayDate = $input['today_date'] ?? now()->toDateString();
+
+    if (empty($input)) {
+        SkipShift::where('user_id', $userId)
+            ->where('today_date', $todayDate)
+            ->delete();
+
+        return response()->json([
+            'message' => 'Skip shifts removed successfully'
+        ], 201);
+    }
+
+    // Validate - allow either schedule_id (single) OR skipSelected (array)
+    $validated = $request->validate([
+        'schedule_id'     => ['required_without:skipSelected', 'integer'],
+        'skipSelected'    => ['required_without:schedule_id', 'array', 'min:1'],
+        'skipSelected.*'  => ['integer'],
+        'reason'          => ['required', 'string', 'max:50'],
+        'other_reason'    => ['nullable', 'string', 'max:255'],
+        'today_date'      => ['nullable', 'date'],
+        'user_id'         => ['nullable', 'integer'],
+    ]);
+
+    if (!$userId) {
+        return response()->json(['message' => 'Unauthenticated'], 401);
+    }
+
+    // Normalize incoming schedule ids into an array
+    $scheduleIds = [];
+    if (!empty($validated['skipSelected']) && is_array($validated['skipSelected'])) {
+        $scheduleIds = array_map('intval', $validated['skipSelected']);
+    } elseif (!empty($validated['schedule_id'])) {
+        $scheduleIds = [(int)$validated['schedule_id']];
+    }
+
+    if (empty($scheduleIds)) {
+        return response()->json(['message' => 'No schedule id(s) provided'], 422);
+    }
+
+    // Reason handling (support case-insensitive 'other')
+    $reasonRaw = $validated['reason'];
+    $isOther = strcasecmp($reasonRaw, 'other') === 0;
+    $otherText = $isOther ? ($validated['other_reason'] ?? null) : null;
+    if ($isOther && empty(trim((string) $otherText))) {
+        return response()->json(['message' => 'Please provide other_reason when reason is Other'], 422);
+    }
+
+    $todayDate = $validated['today_date'] ?? $todayDate;
+    $now = now()->toDateTimeString();
+
+    // Build rows for upsert
+    $rows = [];
+    foreach ($scheduleIds as $scheduleId) {
+        $rows[] = [
+            'user_id'      => $userId,
+            'schedule_id'  => (int) $scheduleId,
+            'today_date'   => $todayDate,
+            'reason'       => $reasonRaw,
+            'other_reason' => $isOther ? $otherText : null,
+            'created_at'   => $now,
+            'updated_at'   => $now,
+        ];
+    }
+
+    DB::beginTransaction();
+    try {
+        // upsert by unique composite: user_id + schedule_id + today_date
+        SkipShift::upsert(
+            $rows,
+            ['user_id', 'schedule_id', 'today_date'],
+            ['reason', 'other_reason', 'updated_at']
+        );
+
+        // fetch saved skips for this user+date and these schedule_ids
+        $saved = SkipShift::where('user_id', $userId)
+            ->where('today_date', $todayDate)
+            ->whereIn('schedule_id', $scheduleIds)
+            ->get();
+
+        DB::commit();
+
+        return response()->json([
+            'message' => 'Skip shifts saved successfully',
+            'data'    => $saved,
+        ], 201);
+    } catch (\Throwable $e) {
+        DB::rollBack();
+        \Log::error('skip_shifts store error: '.$e->getMessage(), ['exception' => $e]);
+        return response()->json(['message' => 'Failed to save skip shifts'], 500);
+    }
+}
+
+//    public function store(Request $request)
+//         {
             
-            $userId = $data['user_id'] ?? auth()->id();
-            $todayDate = $data['today_date'] ?? now()->toDateString();
-            if(empty($request->all())){
-                SkipShift::where('user_id', $userId)
-                    ->where('today_date', $todayDate)
-                    ->delete();
-                return response()->json([
-                    'message' => 'Skip shifts removed successfully'
+//             $userId = $data['user_id'] ?? auth()->id();
+//             $todayDate = $data['today_date'] ?? now()->toDateString();
+//             if(empty($request->all())){
+//                 SkipShift::where('user_id', $userId)
+//                     ->where('today_date', $todayDate)
+//                     ->delete();
+//                 return response()->json([
+//                     'message' => 'Skip shifts removed successfully'
                     
-                ], 201);
-            }
-            SkipShift::where('user_id', $userId)
-                    ->where('today_date', $todayDate)
-                    ->delete();
-            $data = $request->validate([
-                'skipSelected'   => ['required','array','min:1'],
-                'skipSelected.*' => ['integer'],   // each value is a schedule_id
-                'reason'         => ['required','string','max:50'],
-                'other_reason'   => ['nullable','string','max:255'],
-                'today_date'     => ['nullable','date'],
-                'user_id'        => ['nullable','integer'],
-            ]);
+//                 ], 201);
+//             }
+//             SkipShift::where('user_id', $userId)
+//                     ->where('today_date', $todayDate)
+//                     ->delete();
+//             $data = $request->validate([
+//                 'skipSelected'   => ['required','array','min:1'],
+//                 'skipSelected.*' => ['integer'],   // each value is a schedule_id
+//                 'reason'         => ['required','string','max:50'],
+//                 'other_reason'   => ['nullable','string','max:255'],
+//                 'today_date'     => ['nullable','date'],
+//                 'user_id'        => ['nullable','integer'],
+//             ]);
 
-            if (!$userId) {
-                return response()->json(['message' => 'Unauthenticated'], 401);
-            }
+//             if (!$userId) {
+//                 return response()->json(['message' => 'Unauthenticated'], 401);
+//             }
 
-            $now = now()->toDateTimeString();
+//             $now = now()->toDateTimeString();
 
-            $rows = [];
-            foreach ($data['skipSelected'] as $scheduleId) {
-                $rows[] = [
-                    'user_id'      => $userId,
-                    'schedule_id'  => (int) $scheduleId,
-                    'today_date'   => $todayDate,
-                    'reason'       => $data['reason'],
-                    'other_reason' => $data['reason'] === 'other' ? ($data['other_reason'] ?? null) : null,
-                    'created_at'   => $now,
-                    'updated_at'   => $now,
-                ];
-            }
+//             $rows = [];
+//             foreach ($data['skipSelected'] as $scheduleId) {
+//                 $rows[] = [
+//                     'user_id'      => $userId,
+//                     'schedule_id'  => (int) $scheduleId,
+//                     'today_date'   => $todayDate,
+//                     'reason'       => $data['reason'],
+//                     'other_reason' => $data['reason'] === 'other' ? ($data['other_reason'] ?? null) : null,
+//                     'created_at'   => $now,
+//                     'updated_at'   => $now,
+//                 ];
+//             }
 
-            DB::beginTransaction();
-            try {
-                // insert or update if duplicate (unique: user_id + schedule_id + today_date)
-                SkipShift::upsert(
-                    $rows,
-                    ['user_id','schedule_id','today_date'],
-                    ['reason','other_reason','updated_at']
-                );
+//             DB::beginTransaction();
+//             try {
+//                 // insert or update if duplicate (unique: user_id + schedule_id + today_date)
+//                 SkipShift::upsert(
+//                     $rows,
+//                     ['user_id','schedule_id','today_date'],
+//                     ['reason','other_reason','updated_at']
+//                 );
 
-                // fetch all saved skips for this user+date
-                $saved = SkipShift::where('user_id', $userId)
-                    ->where('today_date', $todayDate)
-                    ->whereIn('schedule_id', array_map('intval', $data['skipSelected']))
-                    ->get();
+//                 // fetch all saved skips for this user+date
+//                 $saved = SkipShift::where('user_id', $userId)
+//                     ->where('today_date', $todayDate)
+//                     ->whereIn('schedule_id', array_map('intval', $data['skipSelected']))
+//                     ->get();
 
-                DB::commit();
+//                 DB::commit();
 
-                return response()->json([
-                    'message' => 'Skip shifts saved successfully',
-                    'data'    => $saved,
-                ], 201);
+//                 return response()->json([
+//                     'message' => 'Skip shifts saved successfully',
+//                     'data'    => $saved,
+//                 ], 201);
 
-            } catch (\Throwable $e) {
-                DB::rollBack();
-                \Log::error('skip_shifts store error: '.$e->getMessage(), ['exception' => $e]);
-                return response()->json(['message' => 'Failed to save skip shifts'], 500);
-            }
-        }
+//             } catch (\Throwable $e) {
+//                 DB::rollBack();
+//                 \Log::error('skip_shifts store error: '.$e->getMessage(), ['exception' => $e]);
+//                 return response()->json(['message' => 'Failed to save skip shifts'], 500);
+//             }
+//         }
 
 
     /**

@@ -6,6 +6,7 @@ use App\Http\Controllers\Doctor\DoctorScheduleController;
 use App\Http\Controllers\Doctor\AppointmentController;
 use App\Http\Controllers\Doctor\PatientDetailController;
 use App\Http\Controllers\SkipShiftController;
+use App\Http\Controllers\TodayScheduleController;
 
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
@@ -32,13 +33,47 @@ Route::get('/dashboard', function () {
 Route::put('/patient-detail/{patient}', [PatientDetailController::class, 'update'])->name('patient.detail.update');
 
 Route::middleware('auth')->group(function () {
-        Route::get('/skip-shifts', [SkipShiftController::class, 'index'])->name('skip-shifts.index');
-        Route::post('/skip-shifts', [SkipShiftController::class, 'store'])->name('skip_shifts.store');
-        //Route::get('/skip-shifts/{skipShift}', [SkipShiftController::class, 'show'])->name('skip_shifts.show');
-      // Route::put('/skip-shifts', [SkipShiftController::class, 'update']);
 
-    // NEW: delete group (unselect all)
-    Route::delete('/skip-shifts/{skipShift}', [SkipShiftController::class, 'destroy']);
+
+
+
+    Route::prefix('today-schedules')->group(function () {
+    Route::get('/meta', [TodayScheduleController::class, 'index']);            // GET meta for a user/date
+    Route::post('/',     [TodayScheduleController::class, 'store']);          // create/upsert (single or many)
+    Route::put('/{id}',  [TodayScheduleController::class, 'update']);         // update row by id
+    Route::delete('/{id}', [TodayScheduleController::class, 'destroy']);      // delete a row by id (undo skip / remove override / delete ad-hoc)
+    Route::delete('/',   [TodayScheduleController::class, 'destroyAll']);     // optional: delete all for user/date when body empty
+});
+
+    // Route::get('/today-schedules/meta', [TodayScheduleController::class, 'index'])
+    //  ->name('today-schedules.meta');
+     
+
+
+    // Route::get('/today-schedules', [TodayScheduleController::class, 'index'])
+    //     ->name('today-schedules.index');
+
+    // // Preview a single original schedule (used for showing "Preview — Original shifts")
+    // Route::get('/today-schedules/preview/{schedule_id}', [TodayScheduleController::class, 'previewOriginalShift'])
+    //     ->name('today-schedules.preview');
+
+    // // CRUD for today's schedules (Add more / Change / Delete)
+    // Route::post('/today-schedules', [TodayScheduleController::class, 'store'])
+    //     ->name('today-schedules.store');
+
+    // Route::put('/today-schedules/{todaySchedule}', [TodayScheduleController::class, 'update'])
+    //     ->name('today-schedules.update');
+
+    // Route::delete('/today-schedules/{todaySchedule}', [TodayScheduleController::class, 'destroy'])
+    //     ->name('today-schedules.destroy');
+
+    //     Route::get('/skip-shifts', [SkipShiftController::class, 'index'])->name('skip-shifts.index');
+    //     Route::post('/skip-shifts', [SkipShiftController::class, 'store'])->name('skip_shifts.store');
+    //     //Route::get('/skip-shifts/{skipShift}', [SkipShiftController::class, 'show'])->name('skip_shifts.show');
+    //   // Route::put('/skip-shifts', [SkipShiftController::class, 'update']);
+
+    // // NEW: delete group (unselect all)
+    // Route::delete('/skip-shifts/{skipShift}', [SkipShiftController::class, 'destroy']);
 
      // Page (Inertia)
     Route::get('/delays', [DelayController::class, 'index'])->name('delays.index');
